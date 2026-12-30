@@ -6,7 +6,8 @@
 html,body{margin:0;height:100%;background:#000;color:#fff;font-family:system-ui,sans-serif}
 video,#sil,#foto{position:fixed;inset:0;width:100%;height:100%;object-fit:contain}
 video{object-fit:cover}
-#sil{box-sizing:border-box;padding:5vh 110px 15vh 20px;pointer-events:none}
+#foto{background:#000}
+#sil{box-sizing:border-box;padding:0 96px 4vh 8px;pointer-events:none}
 #txt{position:fixed;left:16px;right:120px;bottom:14px;background:rgba(42,26,61,.85);border-radius:8px;padding:8px 12px;text-align:center;font-size:14px}
 #num{position:fixed;top:12px;right:20px;font-weight:700;font-size:20px}
 #cola{position:fixed;top:12px;left:16px;font-size:13px;background:rgba(0,0,0,.6);border-radius:8px;padding:4px 8px}
@@ -56,6 +57,22 @@ const prueba=!token;
 let L=(navigator.language||'en').startsWith('es')?'es':'en', t=T[L];
 let i=0, hechos=[], falla='', rechazos=0, b64='', extra=false, extras=0, maxExtras=10, vista='carga', fatal='', ocupado=false, err='';
 let pend=[], fallidas=[], subiendo=false;
+let insId='', toma=null, tomaHora=null;
+const TITULOS=['Etiqueta del VIN','Tablero','Frente','Esquina delantera, conductor','Lado del conductor','Esquina trasera, conductor','Parte trasera','Esquina trasera, pasajero','Lado del pasajero','Esquina delantera, pasajero','Parabrisas','Cabina','Área de carga'];
+// Título, van, fecha y hora sobre la foto que se guarda. La cámara y la vista previa no cambian.
+function sellar(origen,titulo,hora){
+  const c=lienzo(origen,1600),x=c.getContext('2d'),u=c.width/1600,m=32*u,max=c.width-2*m;
+  const d=n=>String(n).padStart(2,'0');
+  const cuando=d(hora.getDate())+'/'+d(hora.getMonth()+1)+'/'+hora.getFullYear()+' '+d(hora.getHours())+':'+d(hora.getMinutes());
+  const l2=['Van '+F.unidad.trim().toUpperCase(),cuando].join('  ·  ');
+  const l3=['Inspección '+insId,'Booz Logistics'].join('  ·  ');
+  x.fillStyle='rgba(0,0,0,.67)'; x.fillRect(0,c.height-168*u,c.width,168*u);
+  x.textBaseline='alphabetic'; x.fillStyle='#fff';
+  x.font='bold '+52*u+'px sans-serif'; x.fillText(titulo,m,c.height-112*u,max);
+  x.font=36*u+'px sans-serif'; x.fillText(l2,m,c.height-64*u,max);
+  x.fillStyle='#e1e4ea'; x.font=32*u+'px sans-serif'; x.fillText(l3,m,c.height-22*u,max);
+  return c.toDataURL('image/jpeg',.82).split(',')[1];
+}
 const F={unidad:'',vin:'',nombre:'',millaje:'',combustible:'',danos:'',comentarios:''};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 async function api(datos){
@@ -133,7 +150,7 @@ function calidad(c){
 }
 $('tomar').onclick=()=>{
   const v=$('v'); if(!v.videoWidth) return;
-  const g=lienzo(v,1600),url=g.toDataURL('image/jpeg',.82);
+  const g=lienzo(v,1600),url=g.toDataURL('image/jpeg',.82); toma=g; tomaHora=new Date();
   b64=url.split(',')[1]; falla=calidad(lienzo(g,640)); if(falla) rechazos++;
   $('foto').src=url; $('foto').hidden=false; $('sil').hidden=true; $('tomar').hidden=true; $('revisar').hidden=false;
   $('aviso').textContent=t.fallas[falla]||''; $('aviso').hidden=!falla;
@@ -143,7 +160,7 @@ $('repetir').onclick=()=>paso();
 $('usar').onclick=()=>{
   if($('revisar').hidden) return;
   $('revisar').hidden=true; rechazos=0;
-  if(!prueba){ pend.push({paso:extra?'extra':IDS[i],b64,revisar:!!falla}); estadoCola(); bombear(); }
+  if(!prueba){ pend.push({paso:extra?'extra':IDS[i],b64:sellar(toma,extra?'Daño '+(extras+1):TITULOS[i],tomaHora),revisar:!!falla}); estadoCola(); bombear(); }
   if(extra){ extra=false; extras++; return terminarFotos(); }
   hechos.push(IDS[i]); i++;
   if(falta()) return paso();
@@ -221,7 +238,7 @@ async function cargar(){
   try{
     const d=await api({accion:'estado'});
     if(d.estado!=='PENDIENTE'&&d.estado!=='EN PROCESO'){ fatal=d.estado; vista='fatal'; return pintar(); }
-    F.unidad=d.unidad||''; F.vin=d.vin||''; F.nombre=d.inspector||''; hechos=d.hechos||[]; extras=d.extras||0; maxExtras=d.maxExtras||10;
+    insId=d.id||''; F.unidad=d.unidad||''; F.vin=d.vin||''; F.nombre=d.inspector||''; hechos=d.hechos||[]; extras=d.extras||0; maxExtras=d.maxExtras||10;
     vista='inicio';
   }catch(e){ fatal=e.message; vista='fatal'; }
   pintar();
