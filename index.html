@@ -42,6 +42,18 @@ input,select,textarea{border-radius:20px;padding:12px 16px;background:#e3e4f3;co
 #tomar{background:#33306b}
 button.ok{background:#33306b;color:#fff;border:2px solid #fff}
 #revisar button:not(.ok){background:#eceefa;color:#24224f}
+
+/* diseño cartera: solo colores, la camara queda igual */
+#hoja,#girar{background:#f6f5f7;color:#111}
+label{color:#111}
+input,select,textarea{border:1px solid #ececf0;border-radius:30px;background:#fff;color:#111;box-shadow:0 2px 10px #0000000d}
+#hoja button{background:#fff;color:#111;box-shadow:0 2px 12px #00000017}
+#hoja button.ok{background:#0b0b0d;color:#fff}
+#cont h2{margin:0;padding:24px 18px;border-radius:24px;text-align:center;background:linear-gradient(150deg,#ffc9c2,#f6c3e0 45%,#c3c4f5);box-shadow:0 10px 24px #b794f640}
+#txt,#cola,#num{background:rgba(11,11,13,.82)}
+#tomar{background:#0b0b0d}
+button.ok{background:#0b0b0d}
+#revisar button:not(.ok){background:#fff;color:#111}
 </style></head><body>
 <video id="v" playsinline muted autoplay></video>
 <img id="foto" alt="" hidden><img id="sil" alt="" hidden>
@@ -126,6 +138,16 @@ function pantalla(){
   if(!f||document.fullscreenElement) return;
   try{ Promise.resolve(f.call(e,{navigationUI:'hide'})).then(()=>screen.orientation.lock('landscape')).catch(()=>{}); }catch(_){}
 }
+// Al bloquear el telefono se sale de pantalla completa: el proximo toque la recupera
+document.addEventListener('click',()=>{ if(document.body.classList.contains('cam')) pantalla(); },true);
+document.addEventListener('visibilitychange',async()=>{
+  if(document.visibilityState!=='visible'||!document.body.classList.contains('cam')) return;
+  const v=$('v'),p=v.srcObject&&v.srcObject.getVideoTracks()[0];
+  try{
+    if(!p||p.readyState==='ended') v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+    await v.play();
+  }catch(_){}
+});
 function camara(si){
   if(!si){ try{ screen.orientation.unlock(); }catch(_){} }
   if(!si&&document.fullscreenElement) document.exitFullscreen().catch(()=>{});
